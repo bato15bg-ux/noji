@@ -64,6 +64,31 @@
         floor.rotation.x = -Math.PI/2;
         scene.add(floor);
 
+        // Shadow entity – just a dark amorphous shape with audio
+        const shadow = new THREE.Group();
+        const shadowBody = new THREE.Mesh(
+            new THREE.SphereGeometry(1.5, 32, 32),
+            new THREE.MeshStandardMaterial({ color: 0x000000, transparent: true, opacity: 0.5 })
+        );
+        shadowBody.scale.set(1, 0.3, 1);
+        shadow.add(shadowBody);
+        shadow.position.set(-5, 0.2, -5);
+        scene.add(shadow);
+        scene.userData.shadow = shadow;
+
+        // audio listener and creepy voice
+        const listener = new THREE.AudioListener();
+        camera.add(listener);
+        const audioLoader = new THREE.AudioLoader();
+        const creepySound = new THREE.PositionalAudio(listener);
+        audioLoader.load('sounds/creepy_voice.mp3', buffer => {
+            creepySound.setBuffer(buffer);
+            creepySound.setRefDistance(5);
+            creepySound.setLoop(true);
+            creepySound.play();
+        });
+        shadow.add(creepySound);
+
         // The Monster (robot with creepy smiling face, broken electronics, laser eye, and Poppy‑Playtime‑style hand)
         const monster = new THREE.Group();
 
