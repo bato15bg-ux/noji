@@ -60,9 +60,43 @@
 
         // --- MODELS ---
         // Floor/Roof
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x222244 }));
         floor.rotation.x = -Math.PI/2;
         scene.add(floor);
+
+        // basic room walls to mimic a factory hall
+        const wallMat = new THREE.MeshStandardMaterial({ color: 0x445577, metalness: 0.3, roughness: 0.7 });
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(200, 20), wallMat);
+        backWall.position.set(0, 10, -100);
+        scene.add(backWall);
+        const leftWall = backWall.clone();
+        leftWall.rotation.y = Math.PI/2;
+        leftWall.position.set(-100, 10, 0);
+        scene.add(leftWall);
+        const rightWall = backWall.clone();
+        rightWall.rotation.y = -Math.PI/2;
+        rightWall.position.set(100, 10, 0);
+        scene.add(rightWall);
+
+        // colorful support pillars
+        const pillarGeo = new THREE.CylinderGeometry(1, 1, 20, 8);
+        const pillarColors = [0xff5555, 0x55ff55, 0x5555ff, 0xffff55];
+        for (let i = -80; i <= 80; i += 40) {
+            for (let j = -80; j <= 80; j += 40) {
+                const mat = new THREE.MeshStandardMaterial({ color: pillarColors[Math.floor(Math.random()*pillarColors.length)], metalness: 0.4, roughness:0.6 });
+                const pillar = new THREE.Mesh(pillarGeo, mat);
+                pillar.position.set(i, 10, j);
+                scene.add(pillar);
+            }
+        }
+
+        // conveyor belt (animated texture)
+        const conveyorMat = new THREE.MeshStandardMaterial({ color: 0x333333 });
+        const conveyor = new THREE.Mesh(new THREE.BoxGeometry(40, 1, 10), conveyorMat);
+        conveyor.position.set(0, 0.5, 50);
+        scene.add(conveyor);
+        // simple animation: move belt texture later in render loop
+        scene.userData.conveyor = conveyor;
 
         // Shadow entity – just a dark amorphous shape with audio
         const shadow = new THREE.Group();
@@ -184,6 +218,12 @@
             // rotate whole monster slowly
             if (scene.userData.monster) {
                 scene.userData.monster.rotation.y += dt * 0.2;
+            }
+
+            // simple conveyor movement effect
+            if (scene.userData.conveyor) {
+                scene.userData.conveyor.position.x += dt * 2;
+                if (scene.userData.conveyor.position.x > 20) scene.userData.conveyor.position.x = -20;
             }
 
             // example boss behaviour: move toward player
