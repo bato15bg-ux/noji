@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>3D Factory Horror - Full Sequence</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Courier New', monospace; }
+        #ui { position: absolute; bottom: 20px; left: 20px; color: white; pointer-events: none; z-index: 10; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 8px; height: 8px; background: white; border-radius: 50%; transform: translate(-50%, -50%); }
+        #overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); color: white; display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; text-align: center; cursor: pointer; }
+        #jumpscare { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; background: #000; color: red; font-size: 5em; justify-content: center; align-items: center; z-index: 30; }
+        .hand { width: 50px; height: 100px; position: absolute; bottom: 0; right: 20%; border-radius: 10px 10px 0 0; border: 2px solid white; transition: 0.3s; }
+    </style>
+</head>
+<body>
+    <div id="overlay">
+        <h1>ABANDONED FACTORY</h1>
+        <p>Prisoner, escape the roof and survive the shadow.</p>
+        <button style="padding: 15px 30px; font-size: 1.2em; cursor: pointer;">START MISSION</button>
+    </div>
+    <div id="jumpscare">YOU SHOULDN'T BE HERE</div>
+    <div id="ui">
+        <h2 id="handLabel" style="color: #ff0000;">HAND: RED (BREAK)</h2>        <p id="objective">Objective: Reach the edge of the roof.</p>
+        <p id="status">STATUS: SAFE</p>
+    </div>
+    <div id="handVisual" class="hand" style="background: red;"></div>
+    <div id="crosshair"></div>
+
+    <script type="module">
+        import * as THREE from 'https://cdn.skypack.dev/three@0.132.2';
+        import { PointerLockControls } from 'https://cdn.skypack.dev/three@0.132.2/examples/jsm/controls/PointerLockControls.js';
+
+        // --- GAME STATES ---
+        let state = 'INTRO'; // INTRO, SLIDE, FACTORY, BOSS, MAZE, ENDING
+        let infoFound = 0;
+        let isRedLight = false;
+        let robotHealth = 100;
+
+        // --- SCENE SETUP ---
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x000000, 0.08);
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new PointerLockControls(camera, document.body);
+        document.getElementById('overlay').addEventListener('click', () => {
+            controls.lock();
+            document.getElementById('overlay').style.display = 'none';
+        });
+
+        // --- LIGHTING ---
+        const ambient = new THREE.AmbientLight(0x404040, 0.2);
+        scene.add(ambient);        const flash = new THREE.SpotLight(0xffffff, 1, 20, Math.PI/6);
+        camera.add(flash);
+        camera.add(flash.target);
+        flash.target.position.set(0, 0, -1);
+        scene.add(camera);
+
+        // --- MODELS ---
+        // Floor/Roof
+        const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x111111 }));
+        floor.rotation.x = -Math.PI/2;
+        scene.add(floor);
+
+        // The Monster (robot with creepy smiling face, broken electronics, laser eye, and Poppy‑Playtime‑style hand)
+        const monster = new THREE.Group();
+
+        // head
+        const head = new THREE.Group();
+        const headBox = new THREE.Mesh(
+            new THREE.BoxGeometry(1.2, 1, 1),
+            new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.6, roughness: 0.4 })
+        );
+        head.add(headBox);
+
+        // glowing eyes
+        const eyeGeo = new THREE.SphereGeometry(0.1, 16, 16);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xffffff, emissive: 0xffffff });
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        const rightEye = leftEye.clone();
+        leftEye.position.set(-0.3, 0.2, 0.52);
+        rightEye.position.set(0.3, 0.2, 0.52);
+        head.add(leftEye, rightEye);
+
+        // innocent/creepy smile (torus half-circle)
+        const smile = new THREE.Mesh(
+            new THREE.TorusGeometry(0.4, 0.05, 16, 100, Math.PI),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, emissive: 0xffffff })
+        );
+        smile.rotation.x = Math.PI;
+        smile.position.set(0, -0.2, 0.52);
+        head.add(smile);
+
+        // broken panel on head
+        const brokenPanel = new THREE.Mesh(
+            new THREE.BoxGeometry(0.3, 0.2, 0.1),
+            new THREE.MeshStandardMaterial({ color: 0x444444 })
+        );
+        brokenPanel.position.set(0.5, 0.3, 0);
+        brokenPanel.rotation.z = 0.4;
+        head.add(brokenPanel);
+
+        // laser eye/probe
+        const laser = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.02, 0.02, 4, 8),
+            new THREE.MeshBasicMaterial({ color: 0xff0000, emissive: 0xff0000 })
+        );
+        laser.rotation.x = Math.PI / 2;
+        laser.position.set(0, 0, 1.5);
+        head.add(laser);
+
+        monster.add(head);
+
+        // hand similar to Poppy Playtime prototype
+        const hand = new THREE.Group();
+        const arm = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.1, 0.12, 1, 8),
+            new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.5, roughness: 0.5 })
+        );
+        arm.position.y = -0.5;
+        hand.add(arm);
+
+        const palm = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6, 0.4, 0.2),
+            new THREE.MeshStandardMaterial({ color: 0x333333 })
+        );
+        palm.position.set(0, -1, 0);
+        hand.add(palm);
+
+        // four simple fingers
+        for (let i = -1.5; i <= 1.5; i += 1) {
+            const finger = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 0.5, 0.1),
+                new THREE.MeshStandardMaterial({ color: 0x333333 })
+            );
+            finger.position.set(i * 0.2, -1.5, 0);
+            hand.add(finger);
+        }
+
+        hand.position.set(1.5, -0.5, 0);
+        hand.rotation.z = -0.5;
+        monster.add(hand);
+
+        // add monster to scene and keep reference
+        scene.add(monster);
+
+        // store for later animation
+        scene.userData.monster = monster;
+
+        // simple camera start position
+        camera.position.set(0, 1.6, 5);
+
+        const clock = new THREE.Clock();
+        function animate() {
+            const dt = clock.getDelta();
+
+            // rotate whole monster slowly
+            if (scene.userData.monster) {
+                scene.userData.monster.rotation.y += dt * 0.2;
+            }
+
+            // example boss behaviour: move toward player
+            if (state === 'BOSS' && scene.userData.monster) {
+                const m = scene.userData.monster;
+                m.lookAt(camera.position);
+                m.position.lerp(camera.position, dt * 0.1);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        animate();
+    </script>
+</body>
+</html>
