@@ -69,6 +69,28 @@
         const backWall = new THREE.Mesh(new THREE.PlaneGeometry(200, 20), wallMat);
         backWall.position.set(0, 10, -100);
         scene.add(backWall);
+
+        // bloody logo on back wall
+        const logoCanvas = document.createElement('canvas');
+        logoCanvas.width = 1024;
+        logoCanvas.height = 512;
+        const ctx = logoCanvas.getContext('2d');
+        ctx.fillStyle = 'transparent';
+        ctx.fillRect(0,0, logoCanvas.width, logoCanvas.height);
+        ctx.font = 'bold 120px Courier New';
+        ctx.fillStyle = 'red';
+        ctx.textAlign = 'center';
+        ctx.fillText('the mystery', logoCanvas.width/2, logoCanvas.height/2 + 40);
+        // simple drip effect
+        for (let i = 0; i < 50; i++) {
+            const x = logoCanvas.width/2 + (Math.random()-0.5)*400;
+            const y = logoCanvas.height/2 + 60 + Math.random()*100;
+            ctx.fillRect(x, y, 3, 20 + Math.random()*30);
+        }
+        const logoTexture = new THREE.CanvasTexture(logoCanvas);
+        logoTexture.needsUpdate = true;
+        backWall.material = new THREE.MeshStandardMaterial({ map: logoTexture });
+
         const leftWall = backWall.clone();
         leftWall.rotation.y = Math.PI/2;
         leftWall.position.set(-100, 10, 0);
